@@ -1441,4 +1441,154 @@ document.querySelectorAll('nav a').forEach(anchor => {
 </script>
 
 </body>
+    <!-- زر المدير -->
+<button onclick="openAdmin()" style="position:fixed;bottom:20px;left:20px;width:60px;height:60px;background:#ff9800;color:#fff;border:none;border-radius:50%;font-size:24px;cursor:pointer;box-shadow:0 4px 15px rgba(0,0,0,0.3);z-index:999">🔐</button>
+
+<!-- لوحة التحكم -->
+<div id="adminPanel" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.95);z-index:1000;overflow-y:auto;padding:20px;color:#fff">
+<div style="max-width:600px;margin:30px auto;background:#1a1a2e;padding:30px;border-radius:12px">
+<h2 style="color:#ff9800">🔐 لوحة تحكم المدير</h2>
+<div id="loginForm">
+<input type="text" id="adminUser" value="admin" placeholder="اسم المستخدم" style="width:100%;padding:12px;margin:10px 0;border-radius:8px;border:none">
+<input type="password" id="adminPass" placeholder="كلمة المرور" style="width:100%;padding:12px;margin:10px 0;border-radius:8px;border:none">
+<button onclick="adminLogin()" style="padding:12px 24px;background:#4caf50;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">دخول</button>
+<p style="color:#f44336;display:none" id="loginError">بيانات خاطئة!</p>
+</div>
+<div id="adminDashboard" style="display:none">
+<h3>🖼️ رفع صور</h3>
+<input type="file" id="fileInput" multiple accept="image/*" onchange="handleFiles(this.files)" style="margin:10px 0">
+<div id="previewArea" style="display:none">
+<h4>معاينة</h4>
+<div id="previewGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0"></div>
+<button onclick="uploadImages()" style="padding:10px 20px;background:#4caf50;color:#fff;border:none;border-radius:8px;cursor:pointer;margin:5px">رفع</button>
+<button onclick="clearPreview()" style="padding:10px 20px;background:#f44336;color:#fff;border:none;border-radius:8px;cursor:pointer;margin:5px">إلغاء</button>
+</div>
+<h3>📰 إضافة خبر</h3>
+<input type="text" id="newsTitle" placeholder="العنوان" style="width:100%;padding:12px;margin:10px 0;border-radius:8px;border:none">
+<textarea id="newsDesc" placeholder="الوصف" rows="3" style="width:100%;padding:12px;margin:10px 0;border-radius:8px;border:none"></textarea>
+<select id="newsType" style="width:100%;padding:12px;margin:10px 0;border-radius:8px;border:none">
+<option value="news">📰 خبر</option>
+<option value="activity">🎯 نشاط</option>
+<option value="event">🎉 فعالية</option>
+</select>
+<button onclick="addNews()" style="padding:10px 20px;background:#ff9800;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">إضافة خبر</button>
+<h3>📋 المحتوى المنشور</h3>
+<div id="adminNewsList"></div>
+<button onclick="closeAdmin()" style="padding:10px 20px;background:#f44336;color:#fff;border:none;border-radius:8px;cursor:pointer;margin-top:20px">✕ إغلاق</button>
+</div>
+</div>
+</div>
+
+<script>
+let images=JSON.parse(localStorage.getItem('schoolImages'))||[];
+let news=JSON.parse(localStorage.getItem('schoolNews'))||[];
+let selectedFiles=[];
+
+function openAdmin(){document.getElementById('adminPanel').style.display='block';document.body.style.overflow='hidden'}
+function closeAdmin(){document.getElementById('adminPanel').style.display='none';document.body.style.overflow='auto'}
+
+function adminLogin(){
+const u=document.getElementById('adminUser').value;
+const p=document.getElementById('adminPass').value;
+if(u==='admin'&&p==='123456'){
+document.getElementById('loginForm').style.display='none';
+document.getElementById('adminDashboard').style.display='block';
+loadAdminData();
+}else{
+document.getElementById('loginError').style.display='block';
+setTimeout(()=>document.getElementById('loginError').style.display='none',3000);
+}
+}
+
+function handleFiles(files){
+selectedFiles=Array.from(files).filter(f=>f.type.startsWith('image/'));
+if(!selectedFiles.length){alert('اختر صور فقط');return}
+const grid=document.getElementById('previewGrid');
+grid.innerHTML='';
+selectedFiles.forEach((file,i)=>{
+const r=new FileReader();
+r.onload=e=>{
+grid.innerHTML+=`<div style="position:relative"><img src="${e.target.result}" style="width:100%;height:100px;object-fit:cover;border-radius:8px"><button onclick="removeFile(${i})" style="position:absolute;top:5px;left:5px;background:#f44336;color:#fff;border:none;border-radius:50%;width:25px;height:25px;cursor:pointer">✕</button></div>`;
+};
+r.readAsDataURL(file);
+});
+document.getElementById('previewArea').style.display='block';
+}
+
+function removeFile(i){
+selectedFiles.splice(i,1);
+if(!selectedFiles.length)clearPreview();
+else handleFiles(selectedFiles);
+}
+
+function clearPreview(){
+selectedFiles=[];
+document.getElementById('previewArea').style.display='none';
+document.getElementById('fileInput').value='';
+}
+
+function uploadImages(){
+if(!selectedFiles.length)return;
+selectedFiles.forEach((file,i)=>{
+const r=new FileReader();
+r.onload=e=>{
+images.push({id:Date.now()+i,src:e.target.result,name:file.name,title:file.name,date:new Date().toISOString()});
+localStorage.setItem('schoolImages',JSON.stringify(images));
+};
+r.readAsDataURL(file);
+});
+clearPreview();
+alert('✅ تم رفع الصور!');
+loadAdminData();
+updatePublicGallery();
+}
+
+function addNews(){
+const t=document.getElementById('newsTitle').value;
+const d=document.getElementById('newsDesc').value;
+const ty=document.getElementById('newsType').value;
+if(!t||!d){alert('املأ العنوان والوصف');return}
+news.push({id:Date.now(),title:t,desc:d,type:ty,date:new Date().toLocaleDateString('ar-SA')});
+localStorage.setItem('schoolNews',JSON.stringify(news));
+document.getElementById('newsTitle').value='';
+document.getElementById('newsDesc').value='';
+loadAdminData();
+updatePublicNews();
+alert('✅ تم إضافة الخبر!');
+}
+
+function loadAdminData(){
+const newsList=document.getElementById('adminNewsList');
+if(!news.length){newsList.innerHTML='<p>لا يوجد محتوى</p>';return}
+newsList.innerHTML=news.map(n=>`<div style="background:#fff;color:#333;padding:15px;margin:10px 0;border-radius:8px"><h4>${n.type==='news'?'📰':n.type==='activity'?'🎯':'🎉'} ${n.title}</h4><p>${n.desc}</p><small>${n.date}</small><button onclick="deleteNews(${n.id})" style="background:#f44336;color:#fff;border:none;padding:5px 10px;border-radius:5px;cursor:pointer;margin-top:5px">حذف</button></div>`).join('');
+}
+
+function deleteNews(id){
+news=news.filter(n=>n.id!==id);
+localStorage.setItem('schoolNews',JSON.stringify(news));
+loadAdminData();
+updatePublicNews();
+}
+
+function updatePublicGallery(){
+const g=document.getElementById('galleryContainer');
+if(!g)return;
+if(!images.length)return;
+g.innerHTML=images.map(img=>`<div class="gallery-item"><img src="${img.src}" alt="${img.title}" style="width:100%;height:200px;object-fit:cover;border-radius:8px"><h4>${img.title}</h4></div>`).join('');
+}
+
+function updatePublicNews(){
+const n=document.getElementById('publicNewsList');
+if(!n)return;
+if(!news.length){n.innerHTML='<p>لا توجد أخبار</p>';return}
+n.innerHTML=news.map(item=>`<div class="news-item"><h4>${item.type==='news'?'📰':item.type==='activity'?'🎯':'🎉'} ${item.title}</h4><p>${item.desc}</p><small>📅 ${item.date}</small></div>`).join('');
+}
+
+// تحميل البيانات عند فتح الموقع
+document.addEventListener('DOMContentLoaded',()=>{
+updatePublicGallery();
+updatePublicNews();
+});
+</script>
+
 </html>
